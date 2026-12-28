@@ -34,6 +34,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"final_answer={result.final_answer!r}")
     print(f"reports saved: {sorted(copilot.reports)}")
     print(f"gateway provider calls: { {p.name: p.calls for p in copilot.gateway.providers} }")
+    for title, body in sorted(copilot.reports.items()):
+        print(f"\n--- {title} ---\n{body}")
     save_failed = any(
         message.tool_result is not None
         and message.tool_result.name == "save_report"
