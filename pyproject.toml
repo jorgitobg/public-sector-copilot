@@ -7,9 +7,9 @@ license = "Apache-2.0"
 requires-python = ">=3.12"
 authors = [{ name = "jorgitobg" }]
 dependencies = [
-  "agent-harness @ git+https://github.com/jorgitobg/agent-harness@e1e3d74f602ae578cf08dbbdacd63ab6d1054455",
-  "llm-gateway @ git+https://github.com/jorgitobg/llm-gateway@2f88723852557fa4afac857181410590c09361ff",
-  "mcp-toolbox @ git+https://github.com/jorgitobg/mcp-toolbox@388bedf970516a403982eef492d98f53bf5e941d",
+  "agent-harness @ git+https://github.com/jorgitobg/agent-harness@0a6a540b9e348b577a43c576eac3fd46b1af93bc",
+  "llm-gateway @ git+https://github.com/jorgitobg/llm-gateway@8f90d3ae226ee4d330307bf642597c068c3490dd",
+  "mcp-toolbox @ git+https://github.com/jorgitobg/mcp-toolbox@7616008e152d20918f0db8b096befac24340fe03",
   "sovereign-rag @ git+https://github.com/jorgitobg/sovereign-rag@a5ca64d56afe8deeadbbbf63e142aceeca826882",
   "mcp>=1.30",
   "httpx>=0.28",
