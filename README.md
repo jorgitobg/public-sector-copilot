@@ -136,7 +136,8 @@ CI runs those plus a check that the output above equals the real demo output, an
 
 - Not a product and not for decisions: the verdicts come from a rule-based screen over a fictional profile.
 - The offline demo's turns are scripted, so it will not adapt to a different task without changing the script. The live entry point does adapt, subject to the retrieval weakness above.
-- One run uses one MCP server process, started on the first tool call and stopped when the run ends (also on errors). The session is not shared between runs, there is no pool or reconnection if the server dies mid-run, and a production deployment would manage a long-lived session separately.
+- One run uses one MCP server process, started on the first tool call and stopped when the run ends (also on errors). The session is not shared between runs, there is no pool, and a production deployment would manage a long-lived session separately.
+- If the connection to the server is lost, the session is closed and a read-only toolbox tool (`search_boe`, `get_boe_document`, `get_tender`, `triage_tenders`) is sent once more to a new process. Any other tool is never re-sent, because the first request may already have taken effect: that call fails and the next one starts a new process. A call that times out is not re-sent either. There is no backoff and no health check between calls. The timeout applies to each startup and each request separately, so a call that has to recover can take longer than one timeout.
 
 ## License
 
