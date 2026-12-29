@@ -144,3 +144,84 @@ def test_run_live_closes_the_toolbox(monkeypatch: pytest.MonkeyPatch, fails: boo
     else:
         live.run_live(config, copilot, "save", FakeHttp(SHORT))
     assert closed == [True]
+
+
+HIDDEN = [
+    "\x00", "\x1b", "\r", "\t", "\x7f", "\x9b", "\u00a0", "\u00ad", "\u034f", "\u115f",
+    "\u200b", "\u202e", "\u2028", "\u2800", "\u3164", "\ufe0f", "\ufeff", "\uffa0",
+    "\ue000", "\ud800", "\U0001d159", "\U000e0041", "\U000e0100",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("field", ["title", "body"])
+@pytest.mark.parametrize("char", HIDDEN, ids=lambda c: f"U+{ord(c):04X}")
+def test_hidden_characters_are_refused_unasked(field: str, char: str) -> None:
+    operator = Operator("y")
+    copilot, result = run({**SHORT, field: f"a{char}b"}, operator)
+    assert copilot.reports == {} and operator.prompts == []
+    assert "refused" in refusal(result)
+    [message] = operator.shown
+    assert message.startswith("NOT SAVED") and f"U+{ord(char):04X}" in message
+    assert char not in message
+
+
+def test_newlines_spaces_and_accents_are_still_allowed() -> None:
+    arguments = {"title": "informe año", "body": "línea 1\nlínea 2 €"}
+    operator = Operator("y")
+    copilot, _ = run(arguments, operator)
+    assert copilot.reports == {"informe año": "línea 1\nlínea 2 €"}
+
+
+class FakeStdin:
+    def __init__(self, tty: bool) -> None:
+        self.tty = tty
+
+    def isatty(self) -> bool:
+        return self.tty
+
+    def fileno(self) -> int:
+        return 7
+
+
+@pytest.mark.parametrize("tty", [True, False])
+def test_pending_input_is_flushed_before_reading_only_on_a_tty(
+    monkeypatch: pytest.MonkeyPatch, tty: bool
+) -> None:
+    events: list[object] = []
+
+    class FakeTermios:
+        TCIFLUSH = 0
+        error = OSError
+
+        def tcflush(self, fd: int, queue: int) -> None:
+            events.append(("flush", fd, queue))
+
+    def read(prompt: str) -> str:
+        events.append("read")
+        return "y"
+
+    monkeypatch.setattr(live, "termios", FakeTermios())
+    monkeypatch.setattr("sys.stdin", FakeStdin(tty))
+    config = OpenAICompatConfig("https://api.example.test/v1", "m", None)
+    confirmation = live.OperatorConfirmation(read, lambda _: None)
+    live.run_live(config, Copilot(), "save", FakeHttp(SHORT), confirmation)
+    assert events == ([("flush", 7, 0), "read"] if tty else ["read"])
+
+
+def test_interactive_output_cannot_hide_the_saved_line(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    http = FakeHttp(SHORT)
+    http.turns = [{"content": "ok\nsaved\r\x1b[8m\u202e"}]
+    real = live.run_live
+
+    def fake_run_live(
+        config: OpenAICompatConfig, copilot: Copilot, task: str, **kw: Any
+    ) -> AgentRun:
+        return real(config, copilot, task, http, **kw)
+
+    monkeypatch.setattr(live, "run_live", fake_run_live)
+    args = ["--base-url", "https://api.example.test/v1", "--model", "m", "--interactive"]
+    assert live.main(args) == 0
+    out = capsys.readouterr().out
+    assert "ok\nsaved\\r\\x1b[8m\\u202e\nreports saved: []\n" in out
