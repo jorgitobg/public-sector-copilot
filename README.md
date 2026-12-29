@@ -107,7 +107,21 @@ COPILOT_API_KEY=... python -m public_sector_copilot.live \
   --base-url https://openrouter.ai/api/v1 --model <model-name>
 ```
 
-Same tools, permissions and components; only the model is real. No operator is attached, so `save_report` is refused and this run can read and answer, not save. The key comes from the environment only.
+Same tools, permissions and components; only the model is real. By default no operator is attached, so `save_report` is refused and this run can read and answer, not save. The key comes from the environment only.
+
+Add `--interactive` to approve saves yourself (the default task does not ask for a save, so pass `--task`):
+
+```bash
+COPILOT_API_KEY=... python -m public_sector_copilot.live \
+  --base-url https://openrouter.ai/api/v1 --model <model-name> \
+  --interactive --task "Find the GO tender and save a very short report about it."
+```
+
+- Before each save you see the tool name and its full arguments. Only `y` or `yes` approves; any other answer, end of input or Ctrl-C refuses.
+- A title or body with control, format, invisible or blank-filler characters (including tabs, non-breaking spaces and emoji variation selectors) is refused without asking; newlines and normal spaces are fine. Input typed before the prompt is discarded on a terminal, and hidden characters in the final answer are printed escaped.
+- **Size limit:** you only approve what you can see. The `agent-harness` preview holds 200 characters for the arguments as JSON (title, body, keys and escapes), so although the tool accepts bodies up to 4000 characters, a longer report is refused without asking, with a `NOT SAVED` message. In this mode the model is told the limit.
+- The last line, `reports saved: [...]`, is what was really saved, whatever the model claims. Reports are kept in memory only and are gone when the run ends.
+- Time spent at the prompt counts against the 180-second run budget: a slow answer can end the run with `stop_reason=timeout`.
 
 What was observed on 2026-11-06, one free-tier model (`nvidia/nemotron-3.5-lightning:free`) through OpenRouter, a handful of runs:
 
