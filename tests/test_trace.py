@@ -182,16 +182,18 @@ def test_replay_needs_a_path(capsys: pytest.CaptureFixture[str]) -> None:
 
 def model_span(**turn: Any) -> dict[str, Any]:
     usage = {"input_tokens": 1, "output_tokens": 1, "cost_usd": 0.0}
-    body: dict[str, Any] = {"text": "done", "tool_calls": [], "usage": usage} | turn
+    defaults: dict[str, Any] = {"text": "done", "tool_calls": [], "usage": usage}
+    body = defaults | turn
     return {"kind": "model", "name": "scripted", "latency_s": 0.0, "turn": body}
 
 
 def one_call(name: str = "ask_boe", **result: Any) -> list[dict[str, Any]]:
     call: dict[str, Any] = {"call_id": "t1", "name": name, "arguments": {}}
-    body: dict[str, Any] = {
+    fields: dict[str, Any] = {
         "call_id": "t1", "name": name, "ok": True, "output": "x",
         "error_kind": None, "error_message": None, "issues": [],
-    } | result  # fmt: skip
+    }  # fmt: skip
+    body = fields | result
     tool: dict[str, Any] = {
         "kind": "tool",
         "name": name,
