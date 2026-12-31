@@ -114,9 +114,9 @@ python -m public_sector_copilot.demo --replay trace.jsonl
 
 `--trace` adds one line per model call and tool call after the usual output, using the `agent-harness` tracer: latency, outcome (`ok` or the error kind) and, for `summarize`, the gateway attempts (here `attempts=unavailable,ok served_by=backup`). Latencies vary between runs.
 
-`--trace-out FILE` does the same and saves the spans as JSON lines. `--replay FILE` rebuilds the transcript, stop reason and final answer from that file without the MCP server, the retrieval index or the gateway; it does not reprint confirmations, report bodies or provider call counts. An unreadable or incomplete trace exits `2`.
+`--trace-out FILE` does the same and saves the spans as JSON lines. `--replay FILE` rebuilds the transcript, stop reason and final answer from that file without the MCP server, the retrieval index or the gateway; it does not reprint confirmations, report bodies or provider call counts. Replay reads only a regular file of at most 1 MB with the expected fields; anything else, or an incomplete trace, exits `2`. Control and format characters from the file are printed as escapes, so replayed text can differ from the recorded output where it contains them or a redacted value.
 
-The trace holds the tool arguments and results, including the report text. On export, the value of every environment variable of 8 characters or more (4 or more if its name looks like a key, token, secret, password or auth setting) is replaced with `[redacted]`. This does not detect secrets that are not in the environment, so read a trace before sharing it.
+The trace holds the tool arguments and results, including the report text. On export, environment values of 8 characters or more (4 or more if the variable name contains key, token, secret, pass, pwd, pin, credential or auth) are replaced with `[redacted]` in model text, argument values, result values and error messages. Field names, dictionary keys, tool names and call ids are not scrubbed, and secrets that are not in the environment are not detected, so read a trace before sharing it.
 
 ## What is real and what is simulated
 

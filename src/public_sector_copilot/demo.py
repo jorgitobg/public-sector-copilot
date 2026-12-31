@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from agent_harness.application.tracing import Clock, TraceExhausted, Tracer
@@ -17,7 +17,7 @@ from agent_harness.domain.loop import AgentRun, StopReason
 
 from public_sector_copilot.bridges import Gateway
 from public_sector_copilot.copilot import Copilot, replay_copilot, run_copilot, save_failed
-from public_sector_copilot.tracing import export_jsonl, span_lines
+from public_sector_copilot.tracing import export_jsonl, printable, read_trace, span_lines
 
 
 def _short(value: object, limit: int = 230) -> str:
@@ -28,31 +28,31 @@ def _short(value: object, limit: int = 230) -> str:
 def _value(args: Sequence[str], flag: str) -> str | None:
     """The argument after ``flag``, unless it is missing or is another flag."""
     rest = args[args.index(flag) + 1 :]
-    return rest[0] if rest and not rest[0].startswith("--") else None
+    return rest[0] if rest and rest[0] and not rest[0].startswith("--") else None
 
 
-def _print_transcript(result: AgentRun) -> None:
+def _print_transcript(result: AgentRun, clean: Callable[[str], str] = str) -> None:
     for message in result.transcript:
         if message.tool_calls:
             for call in message.tool_calls:
-                print(f"agent -> {call.name}({_short(dict(call.arguments), 110)})")
+                print(clean(f"agent -> {call.name}({_short(dict(call.arguments), 110)})"))
         if message.tool_result is not None:
             r = message.tool_result
             body = _short(r.output) if r.ok else f"REFUSED ({r.error_kind}) {r.error_message}"
-            print(f"   <- {body}\n")
+            print(f"   <- {clean(body)}\n")
 
 
 def _replay(path: str) -> int:
     """Print the recorded transcript; an unreadable or incomplete trace prints nothing."""
     try:
-        result = replay_copilot(Tracer.spans_from_jsonl(Path(path).read_text(encoding="utf-8")))
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, TraceExhausted) as error:
+        result = replay_copilot(read_trace(path))
+    except (OSError, ValueError, TraceExhausted) as error:
         print(f"cannot replay: {type(error).__name__}", file=sys.stderr)
         return 2
     if result.stop_reason is not StopReason.FINAL_ANSWER:
         print(f"cannot replay: incomplete trace ({result.stop_reason.value})", file=sys.stderr)
         return 2
-    _print_transcript(result)
+    _print_transcript(result, printable)
     print(f"stop_reason={result.stop_reason.value} steps={result.steps}")
     print(f"final_answer={result.final_answer!r}")
     return 1 if save_failed(result) else 0
@@ -60,6 +60,15 @@ def _replay(path: str) -> int:
 
 def main(argv: Sequence[str] | None = None, *, clock: Clock = time.monotonic) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    for flag in ("--replay", "--trace-out"):  # accept --flag=value as two arguments
+        args = [
+            part
+            for arg in args
+            for part in ((flag, arg[len(flag) + 1 :]) if arg.startswith(f"{flag}=") else (arg,))
+        ]
+    if any(arg.startswith("--trace=") for arg in args):
+        print("--trace takes no value", file=sys.stderr)
+        return 2
     if "--replay" in args:
         source = _value(args, "--replay")
         if source is None:
@@ -90,7 +99,7 @@ def main(argv: Sequence[str] | None = None, *, clock: Clock = time.monotonic) ->
         if trace_out is not None:
             try:
                 Path(trace_out).write_text(export_jsonl(tracer), encoding="utf-8")
-            except OSError as error:
+            except (OSError, ValueError) as error:
                 print(f"cannot write trace: {type(error).__name__}", file=sys.stderr)
                 return 2
     return 1 if save_failed(result) else 0
