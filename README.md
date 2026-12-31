@@ -42,8 +42,8 @@ operator answer to confirmations: yes
 agent -> find_tenders({"verdict": "GO"})
    <- {"summary": {"matched": 10, "parsed": 11, "skipped": 0, "verdicts": {"GO": 1, "NO_GO": 7, "REVIEW": 2}}, "tenders": [{"buyer": "Presidencia y Dirección de Administración y Finanzas de la de la Sociedad Mercantil Estatal para la G…
 
-agent -> summarize({"text": "Servicios de operación del Centro de Operaciones de Seguridad (SOC).\nPlazo: 7 días. Valor estimado…)
-   <- {"attempts": ["ok"], "served_by": "primary", "text": "Servicios de operación del Centro de Operaciones de Seguridad (SOC).\nPlazo: 7 días. Valor estimado dentro de los límites del perfil.\nSe valora experiencia previa en servicio…
+agent -> summarize({"text": "Servicios de operación del Centro de Operaciones de Seguridad SOC. Las necesidades a satisfacer se …)
+   <- {"attempts": ["ok"], "served_by": "primary", "text": "Servicios de operación del Centro de Operaciones de Seguridad SOC. Las necesidades a satisfacer se especifican con mayor detalle en el PLIEGO DE PRESCRIPCIONES TÉCNICAS QUE RI…
 
 agent -> ask_boe({"question": "¿Cuántas plazas de Subalterno convoca el Ayuntamiento de Torrox?"})
    <- {"abstained": false, "answer": "Turno libre: Subalterno/a 8 plazas [1]", "reason": "", "sources": [{"title": "Resolución de 28 de octubre de 2026, del Ayuntamiento de Torrox (Málaga), referente a la convocatoria para proveer vari…
@@ -51,7 +51,7 @@ agent -> ask_boe({"question": "¿Cuántas plazas de Subalterno convoca el Ayunta
 agent -> ask_boe({"question": "¿Cuál es la capital de Francia?"})
    <- {"abstained": true, "answer": "Sin evidencia en el corpus para responder a esta pregunta.", "reason": "no_evidence", "sources": []}
 
-agent -> save_report({"body": "GO: SOC tender. Torrox plazas (cited).", "title": "tender-brief"})
+agent -> save_report({"body": "Tender: 412026\nBuyer: Presidencia y Dirección de Administración y Finanzas de la de la Sociedad Me…)
    <- "saved report 'tender-brief'"
 
 confirmations asked: [('save_report', 'write')]
@@ -59,6 +59,16 @@ stop_reason=final_answer steps=6
 final_answer='Finished: one GO tender, one cited BOE answer, one abstention.'
 reports saved: ['tender-brief']
 gateway provider calls: {'primary': 1, 'backup': 0}
+
+--- tender-brief ---
+Tender: 412026
+Buyer: Presidencia y Dirección de Administración y Finanzas de la de la Sociedad Mercantil Estatal para la Gestión de la Innovación y las Tecnologías Turísticas, S.A.M.P. (SEGITTUR)
+Summary: Servicios de operación del Centro de Operaciones de Seguridad SOC. Las necesidades a satisfacer se especifican con mayor detalle en el PLIEGO DE PRESCRIPCIONES TÉCNICAS QUE RIGE LA CONTRATACIÓN | cpv: pass (CPV 72222300 within profile); deadline: pass (7 days left); keywords: unknown (no profile keyword in title); value: pass (206,612 EUR within limits)
+BOE question: ¿Cuántas plazas de Subalterno convoca el Ayuntamiento de Torrox?
+BOE answer: Turno libre: Subalterno/a 8 plazas [1]
+BOE source: https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-23041
+Other question: ¿Cuál es la capital de Francia?
+Other answer: GAP - not answered, ask_boe abstained
 ```
 
 The write (`save_report`) is the only action that needs the operator. Denying it, with the primary provider down, shows both guardrails at once:
@@ -73,8 +83,8 @@ operator answer to confirmations: no
 agent -> find_tenders({"verdict": "GO"})
    <- {"summary": {"matched": 10, "parsed": 11, "skipped": 0, "verdicts": {"GO": 1, "NO_GO": 7, "REVIEW": 2}}, "tenders": [{"buyer": "Presidencia y Dirección de Administración y Finanzas de la de la Sociedad Mercantil Estatal para la G…
 
-agent -> summarize({"text": "Servicios de operación del Centro de Operaciones de Seguridad (SOC).\nPlazo: 7 días. Valor estimado…)
-   <- {"attempts": ["unavailable", "ok"], "served_by": "backup", "text": "Servicios de operación del Centro de Operaciones de Seguridad (SOC).\nPlazo: 7 días. Valor estimado dentro de los límites del perfil.\nSe valora experiencia prev…
+agent -> summarize({"text": "Servicios de operación del Centro de Operaciones de Seguridad SOC. Las necesidades a satisfacer se …)
+   <- {"attempts": ["unavailable", "ok"], "served_by": "backup", "text": "Servicios de operación del Centro de Operaciones de Seguridad SOC. Las necesidades a satisfacer se especifican con mayor detalle en el PLIEGO DE PRESCRIPCIONES T…
 
 agent -> ask_boe({"question": "¿Cuántas plazas de Subalterno convoca el Ayuntamiento de Torrox?"})
    <- {"abstained": false, "answer": "Turno libre: Subalterno/a 8 plazas [1]", "reason": "", "sources": [{"title": "Resolución de 28 de octubre de 2026, del Ayuntamiento de Torrox (Málaga), referente a la convocatoria para proveer vari…
@@ -82,7 +92,7 @@ agent -> ask_boe({"question": "¿Cuántas plazas de Subalterno convoca el Ayunta
 agent -> ask_boe({"question": "¿Cuál es la capital de Francia?"})
    <- {"abstained": true, "answer": "Sin evidencia en el corpus para responder a esta pregunta.", "reason": "no_evidence", "sources": []}
 
-agent -> save_report({"body": "GO: SOC tender. Torrox plazas (cited).", "title": "tender-brief"})
+agent -> save_report({"body": "Tender: 412026\nBuyer: Presidencia y Dirección de Administración y Finanzas de la de la Sociedad Me…)
    <- REFUSED (denied) operator refused tool 'save_report'
 
 confirmations asked: [('save_report', 'write')]
@@ -94,10 +104,24 @@ gateway provider calls: {'primary': 1, 'backup': 1}
 
 What to notice: the failed primary (`"unavailable"` then `"ok"`) is visible to the caller; the denied write leaves no report; the question outside the corpus abstains instead of inventing an answer. The run reports partial completion rather than claiming the report was saved. A refused or failed `save_report` makes the demo exit with status `1`; the approved save above exits `0`. The tender and BOE results remain available in the partial output.
 
+## Trace and replay
+
+```bash
+python -m public_sector_copilot.demo --trace --primary-down
+python -m public_sector_copilot.demo --trace-out trace.jsonl --primary-down
+python -m public_sector_copilot.demo --replay trace.jsonl
+```
+
+`--trace` adds one line per model call and tool call after the usual output, using the `agent-harness` tracer: latency, outcome (`ok` or the error kind) and, for `summarize`, the gateway attempts (here `attempts=unavailable,ok served_by=backup`). Latencies vary between runs.
+
+`--trace-out FILE` does the same and saves the spans as JSON lines. `--replay FILE` rebuilds the transcript, stop reason and final answer from that file without the MCP server, the retrieval index or the gateway; it does not reprint confirmations, report bodies or provider call counts. Replay reads only a regular file of at most 1 MB with the expected fields; anything else, or an incomplete trace, exits `2`. Control and format characters from the file are printed as escapes, so replayed text can differ from the recorded output where it contains them or a redacted value.
+
+The trace holds the tool arguments and results, including the report text. On export, environment values of 8 characters or more (4 or more if the variable name contains key, token, secret, pass, pwd, pin, credential or auth) are replaced with `[redacted]` in model text, argument values, result values and error messages. Field names, dictionary keys, tool names and call ids are not scrubbed, and secrets that are not in the environment are not detected, so read a trace before sharing it.
+
 ## What is real and what is simulated
 
 - **Real:** the MCP server process and protocol, the retrieval index and citation rules, the harness permission checks and argument validation, the gateway request limits, prompt template, failover and breaker.
-- **Simulated, on purpose:** the model that decides which tool to call is **scripted**, and the gateway's providers are offline stand-ins that return the first lines of the text (they do not summarize). This keeps the demo deterministic and keyless. It means the demo shows the **architecture and its guardrails, not model quality**.
+- **Simulated, on purpose:** the model that decides which tool to call is a **scripted policy** (fixed call order and questions; the text it summarizes and the report it saves are copied from the tool results, with an explicit `GAP` line when a tool fails, abstains or cites no `boe.es` source), and the gateway's providers are offline stand-ins that return the first lines of the text (they do not summarize). This keeps the demo deterministic and keyless. It means the demo shows the **architecture and its guardrails, not model quality**.
 - The tender data is a recorded report over public TED/PLACSP notices screened against a **fictional** profile. The BOE notices are bundled public text. No private or client data is involved.
 
 ## With a real model choosing the tools
@@ -135,7 +159,7 @@ CI runs those plus a check that the output above equals the real demo output, an
 ## Limits
 
 - Not a product and not for decisions: the verdicts come from a rule-based screen over a fictional profile.
-- The offline demo's turns are scripted, so it will not adapt to a different task without changing the script. The live entry point does adapt, subject to the retrieval weakness above.
+- The offline demo's call order and questions are scripted, so it will not adapt to a different task without changing the script; it reports only the first GO tender. The live entry point does adapt, subject to the retrieval weakness above.
 - One run uses one MCP server process, started on the first tool call and stopped when the run ends (also on errors). The session is not shared between runs, there is no pool or reconnection if the server dies mid-run, and a production deployment would manage a long-lived session separately.
 
 ## License
