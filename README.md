@@ -104,6 +104,20 @@ gateway provider calls: {'primary': 1, 'backup': 1}
 
 What to notice: the failed primary (`"unavailable"` then `"ok"`) is visible to the caller; the denied write leaves no report; the question outside the corpus abstains instead of inventing an answer. The run reports partial completion rather than claiming the report was saved. A refused or failed `save_report` makes the demo exit with status `1`; the approved save above exits `0`. The tender and BOE results remain available in the partial output.
 
+## Trace and replay
+
+```bash
+python -m public_sector_copilot.demo --trace --primary-down
+python -m public_sector_copilot.demo --trace-out trace.jsonl --primary-down
+python -m public_sector_copilot.demo --replay trace.jsonl
+```
+
+`--trace` adds one line per model call and tool call after the usual output, using the `agent-harness` tracer: latency, outcome (`ok` or the error kind) and, for `summarize`, the gateway attempts (here `attempts=unavailable,ok served_by=backup`). Latencies vary between runs.
+
+`--trace-out FILE` does the same and saves the spans as JSON lines. `--replay FILE` rebuilds the transcript, stop reason and final answer from that file without the MCP server, the retrieval index or the gateway; it does not reprint confirmations, report bodies or provider call counts. An unreadable or incomplete trace exits `2`.
+
+The trace holds the tool arguments and results, including the report text. On export, the value of every environment variable of 8 characters or more (4 or more if its name looks like a key, token, secret, password or auth setting) is replaced with `[redacted]`. This does not detect secrets that are not in the environment, so read a trace before sharing it.
+
 ## What is real and what is simulated
 
 - **Real:** the MCP server process and protocol, the retrieval index and citation rules, the harness permission checks and argument validation, the gateway request limits, prompt template, failover and breaker.

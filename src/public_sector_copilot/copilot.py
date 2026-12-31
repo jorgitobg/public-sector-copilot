@@ -8,22 +8,31 @@ reach the MCP server process, the retrieval pipeline and the gateway.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Any
 
 from agent_harness.adapters.confirmation import ScriptedConfirmation
-from agent_harness.application.agent_loop import AgentLoop
+from agent_harness.application.agent_loop import AgentLoop, ModelClient, ToolDispatcher
 from agent_harness.application.guardrails import GuardedRegistry
 from agent_harness.application.registry import ToolRegistry
+from agent_harness.application.tracing import (
+    ReplayDispatcher,
+    ReplayModel,
+    TracedDispatcher,
+    TracedModel,
+    Tracer,
+)
 from agent_harness.domain.loop import AgentRun, Budget
 from agent_harness.domain.policy import PermissionPolicy
 from agent_harness.domain.tools import PermissionLevel, ToolSpec
+from agent_harness.domain.trace import Span
 
 from public_sector_copilot.bridges import BoeAnswers, Gateway, McpToolbox
 from public_sector_copilot.policy import ScriptedPolicy
 
+_BUDGET = Budget(max_steps=8)
 TASK = "Which open tender is worth pursuing, and what do the BOE notices say about staffing?"
 
 
@@ -99,16 +108,43 @@ class Copilot:
         return reg
 
 
-def run_copilot(copilot: Copilot, *, approve: bool) -> tuple[AgentRun, ScriptedConfirmation]:
+def run_copilot(
+    copilot: Copilot, *, approve: bool, tracer: Tracer | None = None
+) -> tuple[AgentRun, ScriptedConfirmation]:
     """Run the scripted task. The MCP server process lives for this run only."""
     registry = copilot.registry(criteria=True)
     confirmation = ScriptedConfirmation([approve])
     guarded = GuardedRegistry(registry, PermissionPolicy(), confirmation)
-    loop = AgentLoop(ScriptedPolicy(), registry, Budget(max_steps=8), dispatcher=guarded)
+    model: ModelClient = ScriptedPolicy()
+    dispatcher: ToolDispatcher = guarded
+    if tracer is not None:
+        model = TracedModel(model, tracer, name="scripted")
+        dispatcher = TracedDispatcher(dispatcher, tracer)
+    loop = AgentLoop(model, registry, _BUDGET, dispatcher=dispatcher)
     try:
         result: AgentRun = loop.run(TASK)
     finally:
         copilot.close()
+    return _report_save_failure(result), confirmation
+
+
+def replay_copilot(spans: Sequence[Span]) -> AgentRun:
+    """Rebuild a recorded run from its spans. No component is built and no tool runs."""
+    loop = AgentLoop(
+        ReplayModel(spans), ToolRegistry(), _BUDGET, dispatcher=ReplayDispatcher(spans)
+    )
+    return _report_save_failure(loop.run(TASK))
+
+
+def save_failed(result: AgentRun) -> bool:
+    return any(
+        m.tool_result is not None and m.tool_result.name == "save_report" and not m.tool_result.ok
+        for m in result.transcript
+    )
+
+
+def _report_save_failure(result: AgentRun) -> AgentRun:
+    """A final answer must not read as success when the report was not saved."""
     save_result = next(
         (
             m.tool_result
@@ -124,4 +160,4 @@ def run_copilot(copilot: Copilot, *, approve: bool) -> tuple[AgentRun, ScriptedC
         )
         transcript = (*result.transcript[:-1], replace(result.transcript[-1], content=final))
         result = replace(result, transcript=transcript, final_answer=final)
-    return result, confirmation
+    return result
